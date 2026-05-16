@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Psychosis Network — Live Network Simulation</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --text: #e2e8f0;
+    --text-dim: #64748b;
+    --accent: #6366f1;
+    --calm: #22d3ee;
+    --hype: #fbbf24;
+    --mania: #f472b6;
+    --delusion: #a78bfa;
+    --crash: #ef4444;
+    --recovery: #34d399;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+  canvas { display: block; }
+
+  .ui-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    pointer-events: none;
+    z-index: 10;
+    padding: 24px;
+  }
+  .title-block {
+    pointer-events: auto;
+  }
+  .title-block h1 {
+    font-size: clamp(20px, 3vw, 32px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--calm), var(--accent), var(--delusion));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .title-block p {
+    color: var(--text-dim);
+    font-size: 13px;
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+
+  .controls-panel {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: auto;
+    z-index: 10;
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    backdrop-filter: blur(12px);
+  }
+  .control-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    font-weight: 600;
+  }
+  .control-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 200px;
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--calm), var(--mania), var(--crash));
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--text);
+    border: 3px solid var(--surface);
+    box-shadow: 0 0 10px rgba(99,102,241,0.5);
+    cursor: pointer;
+  }
+  .btn {
+    background: rgba(99,102,241,0.15);
+    border: 1px solid rgba(99,102,241,0.3);
+    color: var(--accent);
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    pointer-events: auto;
+  }
+  .btn:hover {
+    background: rgba(99,102,241,0.3);
+    border-color: var(--accent);
+  }
+
+  .state-legend {
+    position: fixed;
+    right: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .agent-panel {
+    position: fixed;
+    left: 24px;
+    top: 80px;
+    width: 280px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .agent-card {
+    background: rgba(17,24,39,0.9);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    backdrop-filter: blur(12px);
+    transition: all 0.3s;
+  }
+  .agent-card.active {
+    border-color: rgba(99,102,241,0.4);
+    box-shadow: 0 0 20px rgba(99,102,241,0.1);
+  }
+  .agent-name {
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .agent-state {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    display: inline-block;
+    margin-bottom: 6px;
+  }
+  .agent-metric {
+    font-size: 10px;
+    color: var(--text-dim);
+    display: flex;
+    justify-content: space-between;
+  }
+  .agent-metric span:last-child {
+    font-weight: 600;
+    color: var(--text);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div class="ui-overlay">
+  <div class="title-block">
+    <h1>AI Psychosis Network</h1>
+    <p>Live simulation of AI companies cycling through delusion states. Drag nodes to rearrange. Adjust psychosis level below.</p>
+  </div>
+</div>
+
+<div class="state-legend">
+  <div class="legend-item"><div class="legend-dot" style="background:var(--calm)"></div>Calm</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--hype)"></div>Hype Cycle</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--mania)"></div>Mania</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--delusion)"></div>Delusion</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--crash)"></div>Crash</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--recovery)"></div>Recovery</div>
+</div>
+
+<div class="agent-panel" id="agentPanel"></div>
+
+<div class="controls-panel">
+  <div>
+    <div class="control-label">Psychosis Level</div>
+  </div>
+  <input type="range" id="psychosisSlider" min="0" max="100" value="30">
+  <div>
+    <div class="control-value" id="psychosisValue">30%</div>
+  </div>
+  <div>
+    <div class="control-label">State</div>
+  </div>
+  <div class="control-value" id="stateLabel" style="color:var(--calm)">Calm</div>
+  <button class="btn" id="resetBtn">Reset</button>
+</div>
+
+<script>
+// ── Seeded PRNG ──
+function mulberry32(a) {
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const rng = mulberry32(20260517);
+
+// ── Constants ──
+const STATES = [
+  { name: 'Calm', color: '#22d3ee', threshold: 0, max: 20 },
+  { name: 'Hype Cycle', color: '#fbbf24', threshold: 20, max: 40 },
+  { name: 'Mania', color: '#f472b6', threshold: 40, max: 55 },
+  { name: 'Delusion', color: '#a78bfa', threshold: 55, max: 75 },
+  { name: 'Crash', color: '#ef4444', threshold: 75, max: 90 },
+  { name: 'Recovery', color: '#34d399', threshold: 90, max: 100 },
+];
+
+const AI_COMPANIES = [
+  'NVIDIA', 'OpenAI', 'Anthropic', 'Google DeepMind',
+  'Meta AI', 'Microsoft', 'Apple', 'Amazon AWS',
+  'Cohere', 'Stability AI', 'Midjourney', 'Scale AI',
+  'Hugging Face', 'Mistral', 'Retrieval AI', 'Convergence AI',
+  'xAI', 'Perplexity', 'Cursor', 'Devin AI',
+];
+
+const PHRASES = [
+  '"AGI in 6 months"', '"Our model is sentient"', '"500K GPU cluster"',
+  '"Better than GPT-5"', '"Unprecedented scaling"', '"Paradigm shift"',
+  '"Redefining intelligence"', '"Human-level reasoning"',
+  '"$100B valuation"', '"The last company you\'ll need"',
+  '"Training the next trillion params"', '"Zero-shot everything"',
+  '"Autonomous agents everywhere"', '"The singularity is here"',
+];
+
+const CONVERSATIONS = [
+  ['Our new architecture...', '"Impressive but our MoE is better"', '"We trained for 30 days on A100s"'],
+  ['Did you see their benchmarks?', '"They overfit the test set"', '"Our eval is more rigorous"'],
+  ['The ROI is incredible', '"We\'re spending $50M/month"', '"CapEx for 3 data centers approved"'],
+  ['Our agents are working', '"They wrote our entire API"', '"Self-improving model in prod"'],
+];
+
+// ── Canvas Setup ──
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── Psychosis Level ──
+let psychosisLevel = 30;
+const slider = document.getElementById('psychosisSlider');
+const valueLabel = document.getElementById('psychosisValue');
+const stateLabel = document.getElementById('stateLabel');
+
+slider.addEventListener('input', (e) => {
+  psychosisLevel = parseInt(e.target.value);
+  valueLabel.textContent = psychosisLevel + '%';
+  const state = getCurrentState(psychosisLevel);
+  stateLabel.textContent = state.name;
+  stateLabel.style.color = state.color;
+});
+
+function getCurrentState(level) {
+  for (const s of STATES) {
+    if (level < s.max) return s;
+  }
+  return STATES[0];
+}
+
+// ── Node Class ──
+class Agent {
+  constructor(name, x, y) {
+    this.name = name;
+    this.x = x;
+    this.y = y;
+    this.vx = (rng() - 0.5) * 0.3;
+    this.vy = (rng() - 0.5) * 0.3;
+    this.stateIndex = 0;
+    this.psychosis = 0;
+    this.energy = rng() * 0.5 + 0.5;
+    this.sentences = [];
+    this.sentenceTimer = 0;
+    this.glitch = 0;
+    this.pulsePhase = rng() * Math.PI * 2;
+    this.orbitRadius = rng() * 10 + 5;
+    this.orbitSpeed = (rng() - 0.5) * 0.01;
+    this.orbitPhase = rng() * Math.PI * 2;
+    this.baseX = x;
+    this.baseY = y;
+  }
+
+  getState(level) {
+    return getCurrentState(level);
+  }
+
+  update(time, dt) {
+    // Orbit around base position
+    this.orbitPhase += this.orbitSpeed * (1 + psychosisLevel * 0.05);
+    const drift = psychosisLevel / 100;
+    this.x = this.baseX + Math.cos(this.orbitPhase) * this.orbitRadius * (1 + drift * 3);
+    this.y = this.baseY + Math.sin(this.orbitPhase * 0.7) * this.orbitRadius * (0.5 + drift * 2);
+
+    // Glitch effect at high psychosis
+    this.glitch = rng() < (psychosisLevel / 100) * 0.02 ? 3 : 0;
+
+    // Generate conversation sentences
+    this.sentenceTimer -= dt;
+    if (this.sentenceTimer <= 0) {
+      this.sentenceTimer = rng() * 3 + 2;
+      const pool = PHRASES.filter((_, i) => i < 8 + psychosisLevel * 0.1);
+      this.sentences = [
+        pool[Math.floor(rng() * pool.length)],
+        pool[Math.floor(rng() * pool.length)],
+      ];
+      this.currentPhraseIdx = 0;
+    }
+
+    this.pulsePhase += dt * 2;
+  }
+
+  draw(ctx, time) {
+    const state = this.getState(psychosisLevel);
+    const pulse = Math.sin(this.pulsePhase) * 0.15 + 1;
+    const glowSize = 20 + psychosisLevel * 0.4;
+    const radius = 22 * pulse;
+
+    ctx.save();
+
+    // Glow
+    const glow = ctx.createRadialGradient(this.x, this.y, radius * 0.5, this.x, this.y, radius + glowSize);
+    glow.addColorStop(0, state.color + '60');
+    glow.addColorStop(0.5, state.color + '20');
+    glow.addColorStop(1, state.color + '00');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, radius + glowSize, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Node circle
+    ctx.fillStyle = '#0a0e17';
+    ctx.strokeStyle = state.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner ring
+    ctx.strokeStyle = state.color + '40';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, radius * 0.6, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Company initial
+    ctx.fillStyle = state.color;
+    ctx.font = '700 14px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const initial = this.name.substring(0, 2);
+    ctx.fillText(initial, this.x + (this.glitch ? (rng() - 0.5) * 4 : 0), this.y);
+
+    // Name label below
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '500 11px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'center';
+    ctx.fillText(this.name, this.x, this.y + radius + 10);
+
+    // State badge
+    ctx.font = '600 9px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const badgeText = state.name;
+    const metrics = ctx.measureText(badgeText);
+    const badgeW = metrics.width + 12;
+    const badgeH = 18;
+    const badgeX = this.x - badgeW / 2;
+    const badgeY = this.y + radius + 10 + badgeText.length > 0 ? this.y + radius + 20 : this.y + radius + 20;
+
+    ctx.fillStyle = state.color + '30';
+    ctx.beginPath();
+    ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 6);
+    ctx.fill();
+
+    ctx.fillStyle = state.color;
+    ctx.fillText(badgeText, this.x, badgeY + 2);
+
+    ctx.restore();
+  }
+}
+
+// ── Create Agents ──
+const agents = [];
+const centerX = W / 2;
+const centerY = H / 2;
+
+AI_COMPANIES.forEach((name, i) => {
+  const angle = (i / AI_COMPANIES.length) * Math.PI * 2;
+  const dist = 120 + rng() * 80;
+  const x = centerX + Math.cos(angle) * dist;
+  const y = centerY + Math.sin(angle) * dist;
+  agents.push(new Agent(name, x, y));
+  agents[i].baseX = x;
+  agents[i].baseY = y;
+});
+
+// ── Particles ──
+class Particle {
+  constructor(edge) {
+    this.edge = edge;
+    this.t = rng();
+    this.speed = rng() * 0.003 + 0.001;
+    this.size = rng() * 2 + 1;
+  }
+
+  update() {
+    this.t += this.speed * (1 + psychosisLevel * 0.03);
+    if (this.t > 1) this.t = 0;
+  }
+
+  draw(ctx) {
+    const e = this.edge;
+    const ax = e.source.x, ay = e.source.y;
+    const bx = e.target.x, by = e.target.y;
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    const offset = psychosisLevel * 2;
+    const perpX = -(by - ay);
+    const perpY = (bx - ax);
+    const len = Math.sqrt(perpX * perpX + perpY * perpY);
+    if (len > 0) {
+      const nx = perpX / len;
+      const ny = perpY / len;
+      const curve = Math.sin(this.t * Math.PI) * offset;
+      const x = (1 - this.t) * (1 - this.t) * ax + 2 * (1 - this.t) * this.t * (mx + nx * curve) + this.t * this.t * bx;
+      const y = (1 - this.t) * (1 - this.t) * ay + 2 * (1 - this.t) * this.t * (my + ny * curve) + this.t * this.t * by;
+      const state = e.source.getState(psychosisLevel);
+      ctx.fillStyle = state.color + '80';
+      ctx.beginPath();
+      ctx.arc(x, y, this.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+let particles = [];
+
+function rebuildParticles() {
+  particles = [];
+  const edgeCount = Math.floor(5 + psychosisLevel * 0.15);
+  for (let i = 0; i < Math.min(edgeCount, agents.length * (agents.length - 1) / 2); i++) {
+    const s = Math.floor(rng() * agents.length);
+    let t = Math.floor(rng() * agents.length);
+    while (t === s) t = Math.floor(rng() * agents.length);
+    if (!edges.find(e => (e.source === agents[s] && e.target === agents[t]) || (e.source === agents[t] && e.target === agents[s]))) {
+      edges.push({ source: agents[s], target: agents[t] });
+    }
+  }
+  agents.forEach(a => {
+    for (let p = 0; p < 3; p++) {
+      particles.push(new Particle(edges[Math.floor(rng() * edges.length)]));
+    }
+  });
+}
+
+let edges = [];
+function buildEdges() {
+  edges = [];
+  const connectionCount = Math.floor(3 + psychosisLevel * 0.1);
+  for (let i = 0; i < agents.length; i++) {
+    for (let j = i + 1; j < agents.length; j++) {
+      if (rng() < connectionCount / agents.length) {
+        edges.push({ source: agents[i], target: agents[j] });
+      }
+    }
+  }
+}
+
+// ── Conversation Bubbles ──
+class Bubble {
+  constructor(edge) {
+    this.edge = edge;
+    this.text = PHRASES[Math.floor(rng() * PHRASES.length)];
+    this.life = 1;
+    this.decay = rng() * 0.003 + 0.002;
+    this.offsetX = (rng() - 0.5) * 80;
+    this.offsetY = (rng() - 0.5) * 80;
+  }
+
+  update() {
+    this.life -= this.decay;
+  }
+
+  draw(ctx) {
+    if (this.life <= 0) return;
+    const mx = (this.edge.source.x + this.edge.target.x) / 2 + this.offsetX;
+    const my = (this.edge.source.y + this.edge.target.y) / 2 + this.offsetY;
+    const state = this.edge.source.getState(psychosisLevel);
+
+    ctx.save();
+    ctx.globalAlpha = this.life * 0.7;
+    ctx.fillStyle = '#111827';
+    ctx.strokeStyle = state.color + '40';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(mx - ctx.measureText(this.text).width / 2 - 10, my - 12, ctx.measureText(this.text).width + 20, 24, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = state.color;
+    ctx.font = '500 10px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.text, mx, my);
+    ctx.restore();
+  }
+}
+
+let bubbles = [];
+
+function spawnBubbles() {
+  if (rng() < psychosisLevel * 0.002) {
+    const edge = edges[Math.floor(rng() * edges.length)];
+    if (edge) bubbles.push(new Bubble(edge));
+  }
+}
+
+// ── Background Grid ──
+function drawGrid(time) {
+  const gridSize = 60;
+  const alpha = 0.03 + psychosisLevel * 0.001;
+
+  ctx.strokeStyle = `rgba(99, 102, 241, ${alpha})`;
+  ctx.lineWidth = 0.5;
+
+  for (let x = 0; x < W; x += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y < H; y += gridSize) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+}
+
+// ── Ambient Particles ──
+const ambientParticles = [];
+for (let i = 0; i < 50; i++) {
+  ambientParticles.push({
+    x: rng() * 2000,
+    y: rng() * 2000,
+    vx: (rng() - 0.5) * 0.2,
+    vy: (rng() - 0.5) * 0.2,
+    size: rng() * 1.5 + 0.5,
+    alpha: rng() * 0.15 + 0.02,
+  });
+}
+
+function drawAmbient(time) {
+  ambientParticles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < 0) p.x = W;
+    if (p.x > W) p.x = 0;
+    if (p.y < 0) p.y = H;
+    if (p.y > H) p.y = 0;
+    ctx.fillStyle = `rgba(99, 102, 241, ${p.alpha})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+// ── Central Pulse ──
+function drawCenterPulse(time) {
+  const pulse = Math.sin(time * 0.001) * 0.5 + 0.5;
+  const radius = 40 + pulse * 20 * (psychosisLevel / 100);
+  const state = getCurrentState(psychosisLevel);
+
+  ctx.save();
+  ctx.strokeStyle = state.color + (10 + pulse * 15).toString(16).padStart(2, '0');
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = state.color + '08';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius + 20, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.fillStyle = state.color;
+  ctx.globalAlpha = 0.1 + pulse * 0.1;
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ── Agent Panel ──
+function updateAgentPanel() {
+  const panel = document.getElementById('agentPanel');
+  // Show top 5 by psychosis level
+  const sorted = [...agents].sort((a, b) => b.energy - a.energy).slice(0, 5);
+  panel.innerHTML = sorted.map(agent => {
+    const state = agent.getState(psychosisLevel);
+    const energy = Math.floor(agent.energy * 100);
+    const isActive = rng() < 0.3;
+    return `
+      <div class="agent-card ${isActive ? 'active' : ''}">
+        <div class="agent-name">
+          <div style="width:8px;height:8px;border-radius:50%;background:${state.color};flex-shrink:0"></div>
+          ${agent.name}
+        </div>
+        <div class="agent-state" style="background:${state.color}20;color:${state.color}">${state.name}</div>
+        <div class="agent-metric"><span>Energy</span><span>${energy}%</span></div>
+        <div class="agent-metric"><span>Output</span><span>${(rng() * 10).toFixed(1)} tok/s</span></div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ── Drag Interaction ──
+let dragAgent = null;
+let dragOffset = { x: 0, y: 0 };
+
+function getMousePos(e) {
+  const rect = canvas.getBoundingClientRect();
+  return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+}
+
+canvas.addEventListener('mousedown', (e) => {
+  const pos = getMousePos(e);
+  for (let i = agents.length - 1; i >= 0; i--) {
+    const a = agents[i];
+    const dx = pos.x - a.x;
+    const dy = pos.y - a.y;
+    if (Math.sqrt(dx * dx + dy * dy) < 30) {
+      dragAgent = a;
+      dragOffset.x = dx;
+      dragOffset.y = dy;
+      break;
+    }
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  if (!dragAgent) return;
+  const pos = getMousePos(e);
+  dragAgent.x = pos.x - dragOffset.x;
+  dragAgent.y = pos.y - dragOffset.y;
+  dragAgent.baseX = dragAgent.x;
+  dragAgent.baseY = dragAgent.y;
+});
+
+canvas.addEventListener('mouseup', () => { dragAgent = null; });
+
+// Touch support
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const touch = e.touches[0];
+  const pos = getMousePos(touch);
+  for (let i = agents.length - 1; i >= 0; i--) {
+    const a = agents[i];
+    const dx = pos.x - a.x;
+    const dy = pos.y - a.y;
+    if (Math.sqrt(dx * dx + dy * dy) < 40) {
+      dragAgent = a;
+      dragOffset.x = dx;
+      dragOffset.y = dy;
+      break;
+    }
+  }
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  if (!dragAgent) return;
+  const touch = e.touches[0];
+  const pos = getMousePos(touch);
+  dragAgent.x = pos.x - dragOffset.x;
+  dragAgent.y = pos.y - dragOffset.y;
+  dragAgent.baseX = dragAgent.x;
+  dragAgent.baseY = dragAgent.y;
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => { dragAgent = null; });
+
+// ── Reset ──
+document.getElementById('resetBtn').addEventListener('click', () => {
+  agents.forEach((a, i) => {
+    const angle = (i / agents.length) * Math.PI * 2;
+    const dist = 120 + rng() * 80;
+    a.x = centerX + Math.cos(angle) * dist;
+    a.y = centerY + Math.sin(angle) * dist;
+    a.baseX = a.x;
+    a.baseY = a.y;
+    a.vx = (rng() - 0.5) * 0.3;
+    a.vy = (rng() - 0.5) * 0.3;
+    a.energy = rng() * 0.5 + 0.5;
+  });
+  buildEdges();
+  rebuildParticles();
+  bubbles = [];
+});
+
+// ── Main Loop ──
+let lastTime = 0;
+let panelUpdateTimer = 0;
+
+function animate(timestamp) {
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.1);
+  lastTime = timestamp;
+  const time = timestamp;
+
+  // Clear
+  ctx.fillStyle = '#0a0e17';
+  ctx.fillRect(0, 0, W, H);
+
+  // Background effects
+  drawGrid(time);
+  drawAmbient(time);
+  drawCenterPulse(time);
+
+  // Update edges
+  buildEdges();
+
+  // Update agents
+  agents.forEach(agent => agent.update(time, dt));
+
+  // Update and draw edges
+  edges.forEach(edge => {
+    const s = edge.source.getState(psychosisLevel);
+    const distortion = psychosisLevel * 0.5;
+    const mx = (edge.source.x + edge.target.x) / 2;
+    const my = (edge.source.y + edge.target.y) / 2;
+    const perpX = -(edge.target.y - edge.source.y);
+    const perpY = (edge.target.x - edge.source.x);
+    const len = Math.sqrt(perpX * perpX + perpY * perpY);
+    const waveOffset = Math.sin(time * 0.002 + edge.source.orbitPhase) * distortion;
+
+    ctx.save();
+    ctx.strokeStyle = s.color + '15';
+    ctx.lineWidth = 1 + (psychosisLevel / 100) * 1.5;
+    ctx.setLineDash([4 + psychosisLevel * 0.1, 8]);
+    ctx.lineDashOffset = -time * 0.02;
+
+    ctx.beginPath();
+    ctx.moveTo(edge.source.x, edge.source.y);
+    ctx.quadraticCurveTo(
+      mx + (perpX / len) * waveOffset,
+      my + (perpY / len) * waveOffset,
+      edge.target.x, edge.target.y
+    );
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Update and draw particles
+  particles.forEach(p => {
+    p.update();
+    p.draw(ctx);
+  });
+
+  // Spawn new particles
+  if (rng() < psychosisLevel * 0.001) {
+    if (edges.length > 0) {
+      const edge = edges[Math.floor(rng() * edges.length)];
+      if (edge) particles.push(new Particle(edge));
+    }
+  }
+  // Limit particles
+  if (particles.length > 200) particles.splice(0, particles.length - 200);
+
+  // Spawn and draw bubbles
+  spawnBubbles();
+  bubbles = bubbles.filter(b => b.life > 0);
+  bubbles.forEach(b => { b.update(); b.draw(ctx); });
+
+  // Draw agents
+  agents.forEach(agent => agent.draw(ctx, time));
+
+  // Update panel periodically
+  panelUpdateTimer -= dt;
+  if (panelUpdateTimer <= 0) {
+    updateAgentPanel();
+    panelUpdateTimer = 1;
+  }
+
+  // Update agent energies
+  agents.forEach(a => {
+    a.energy = 0.3 + rng() * 0.7;
+  });
+
+  requestAnimationFrame(animate);
+}
+
+// Initial setup
+buildEdges();
+rebuildParticles();
+updateAgentPanel();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
